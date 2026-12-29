@@ -1,0 +1,115 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thuto: PSLE study buddy</title><style>
+:root{--bg:#fff8e6;--card:#fff;--ink:#1d1b3a;--a:#5b3df5;--sun:#ffc533;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#15132b;--card:#232047;--ink:#f6f3ff;--a:#9d8bff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+header{padding:18px;background:var(--sun);color:#1d1b3a;font-weight:800;font-size:1.6rem}
+main{max-width:700px;margin:auto;padding:16px 16px 90px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding:8px;gap:6px}
+nav button{flex:1;margin:0;text-align:center}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:2px solid var(--a);border-radius:12px;padding:10px;margin:4px 0;max-width:100%}
+button{cursor:pointer;font-weight:700;text-align:left}.wide,input,select{width:100%}
+.card{background:var(--card);border-radius:14px;padding:14px;margin:10px 0}
+</style></head><body><header>Thuto <span id="stars"></span></header><main id="app"></main>
+<nav><button onclick="home()">Home</button><button onclick="study()">Study</button><button onclick="bible()">Bible</button><button onclick="tutor()">Tutor</button></nav>
+<script>
+const TUTOR_URL=''; // your Cloudflare Worker: receives {message}, returns {reply}
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const show=h=>{$('app').innerHTML=h;$('stars').textContent='⭐ '+get('stars',0);scrollTo(0,0)};
+// Each question: text, options, index of the correct option
+const S={
+Mathematics:{n:['Area is the space inside a shape: length × width. Perimeter is the distance around it: add all the sides.','To divide by a fraction, turn it upside down and multiply: 6 ÷ 2/3 = 6 × 3/2 = 9.'],
+q:[['A garden is 5 m by 3 m. What is its area?',['16 m²','15 m²','8 m²'],1],['How many half-metre pieces come from 4 m of string?',['2','6','8'],2],['3 × (4 + 2) is the same as',['(3×4)+(3×2)','(3+4)×(3+2)','3×4+2'],0]]},
+English:{n:['Formal letter: "Dear Sir/Madam" ends with "Yours faithfully". "Dear Mr Kgosi" ends with "Yours sincerely".','Composition: don’t just state an idea. Explain it, give an example, then say how you felt.'],
+q:[['Which ending goes with "Dear Sir/Madam"?',['Yours faithfully','Love','Yours Sincerely'],0],['She said, "I am tired." In reported speech:',['She said she is being tired','She said that she was tired','She says I was tired'],1],['Which is correct?',['on monday i left.','On Monday I left.','On monday I left.'],1]]},
+Setswana:{n:['Lokwalo lwa semmuso: simolola ka "Rra/Mma", o wetse ka "Ka boikokobetso".','Fa o kwala tlhamo, bolela ntlha, o bo o e tlhalosa ka sekai.'],
+q:[['Bontsi jwa "ngwana" ke',['bangwana','bana','dingwana'],1],['Bontsi jwa "motho" ke',['batho','mabotho','dimotho'],0],['Lokwalo lwa semmuso lo wediwa ka',['Sala sentle tsala','Ke nna','Ka boikokobetso'],2]]},
+Science:{n:['Iron, nickel and cobalt are magnetic. Aluminium and copper are not. All metals conduct electricity.','A compound has two or more elements joined together. Water and steam are compounds. Oxygen is an element.'],
+q:[['Which is magnetic?',['Aluminium','Nickel','Zinc'],1],['Which is a compound?',['Helium','Oxygen','Water vapour'],2],['What do all metals do?',['Stick to magnets','Conduct electricity','Float'],1]]},
+'Social Studies':{n:['Botswana became independent on 30 September 1966. Gaborone is the capital city.','Parliament makes laws. Diamonds, cattle and tourism are important to the economy.'],
+q:[['Botswana became independent in',['1956','1966','1976'],1],['Who makes laws?',['Parliament','Police','Shops'],0],['The Okavango Delta is mainly important for',['Tourism','Car making','Sea fishing'],0]]},
+Agriculture:{n:['Legumes such as beans and cowpeas add nitrogen to the soil.','Crop rotation means growing different crops in turn. It helps control pests and keep soil fertile.'],
+q:[['Which crop adds nitrogen?',['Maize','Cowpeas','Sorghum'],1],['Which animal chews the cud?',['Pig','Chicken','Cow'],2],['Compost is used to',['Feed the soil','Kill all insects','Dry the soil'],0]]},
+'Religious and Moral Education':{n:['Learn all the religions, including Hinduism, Sikhism, Buddhism and the Bahá’í Faith.','Sikhs worship in a gurdwara. Islam has five pillars. Read the whole story before choosing an answer.'],
+q:[['Where do Sikhs worship?',['Mosque','Gurdwara','Temple of Solomon'],1],['How many pillars has Islam?',['Three','Seven','Five'],2],['Sharing food with a needy child shows',['Compassion','Greed','Pride'],0]]}};
+// Extra notes and questions. In each question the FIRST option is correct; options are shuffled below.
+const X={
+Mathematics:[['A percentage is out of 100: 25% of 80 = 25/100 × 80 = 20.','The angles of a triangle add up to 180°. On a straight line they also add up to 180°.','Average = total of the numbers ÷ how many numbers there are.'],
+'10% of 350|35|3.5|350;Two angles of a triangle are 60° and 70°. The third is|50°|60°|130°;Average of 4, 6 and 8|6|18|8;1/2 + 1/4 =|3/4|2/6|1/6;It is 8:30 pm. Two hours later it is|10:30 pm|6:30 pm|10:30 am;LCM of 4 and 6|12|24|2;1.5 km in metres|1500 m|150 m|15000 m'],
+English:[['Past tense tells what already happened: go → went, buy → bought.','Join ideas with "because", "but", "although" and "so". Choose the one that fits the meaning.','In comprehension, look for clues. Some answers are not written directly: you must work them out.'],
+'Yesterday she ___ to school.|walked|walks|will walk;Plural of "child"|children|childs|childrens;He was tired, ___ he kept working.|but|because|or;Which word comes first in a dictionary?|bread|broom|brush;Neo took an umbrella and wore boots. The weather was probably|rainy|hot and dry|sunny;Opposite of "generous"|selfish|kind|helpful'],
+Setswana:[['Malatsi a beke: Mosupologo, Labobedi, Laboraro, Labone, Labotlhano, Matlhatso, Tshipi.','Bongwe le bontsi: setlhare → ditlhare, kgomo → dikgomo, leitlho → matlho.'],
+'Letsatsi le le latelang Mosupologo ke|Labobedi|Labone|Tshipi;Bontsi jwa "setlhare" ke|ditlhare|masetlhare|batlhare;Bontsi jwa "kgomo" ke|dikgomo|makgomo|bakgomo;Bontsi jwa "leitlho" ke|matlho|dileitlho|baleitlho;Kganetso ya "bosigo" ke|motshegare|maabane|kamoso'],
+Science:[['Plants make food by photosynthesis, using sunlight, water and carbon dioxide. They give out oxygen.','Water is a solid (ice), a liquid or a gas (water vapour). Heating a liquid makes it evaporate.','A fuse melts to protect a circuit. The heart pumps blood. Mosquitoes spread malaria.'],
+'Plants take in which gas to make food?|Carbon dioxide|Oxygen|Helium;Liquid changing to gas is|evaporation|freezing|condensation;Which pumps blood?|Heart|Lungs|Stomach;Malaria is spread by|mosquitoes|dirty hands only|cold weather;Which conducts electricity?|Copper wire|Rubber|Dry wood;A fuse is used to|protect a circuit|store water|make light'],
+'Social Studies':[['Botswana borders South Africa, Namibia, Zimbabwe and Zambia. It has no coast.','Government has three arms: Legislature (makes laws), Executive (carries them out), Judiciary (courts).','The kgotla is where a community meets to discuss matters with its kgosi. Our money is the pula.'],
+'Which country does NOT border Botswana?|Angola|Namibia|Zambia;Courts belong to the|Judiciary|Executive|Legislature;A community meets its kgosi at the|kgotla|clinic|market;Botswana’s currency is the|pula|rand|kwacha;Chobe National Park is famous for|elephants|penguins|tigers;A country with no coast is|landlocked|an island|a peninsula'],
+Agriculture:[['Sandy soil drains quickly. Clay soil holds water. Loam is best for most crops.','Seeds need water, air and warmth to germinate. Weeds compete with crops for water, light and food.','Layers are kept for eggs; broilers for meat. Mulch keeps soil moist.'],
+'Which soil holds the most water?|Clay|Sandy|Gravel;Which is NOT needed for germination?|Fertile soil|Water|Air;Broilers are kept for|meat|eggs|wool;Mulching helps to|keep soil moist|grow weeds|wash soil away;Weeds are harmful because they|compete with crops|add water|scare birds'],
+'Religious and Moral Education':[['Holy books: Christians use the Bible; Muslims the Quran.','Hindus worship in a mandir. Buddhism began with Siddhartha Gautama. Bahá’u’lláh founded the Bahá’í Faith.','Morals: honesty, respect, responsibility and compassion (botho).'],
+'The Muslim holy book is the|Quran|Torah|Vedas;Hindus worship in a|mandir|mosque|gurdwara;Buddhism began with|Siddhartha Gautama|Guru Nanak|Moses;You find money at school. You should|give it to a teacher|keep it|hide it;Botho is mostly about|respect and kindness|being rich|winning']};
+for(const s in X){S[s].n.push(...X[s][0]);for(const r of X[s][1].split(';')){const[t,...o]=r.split('|');S[s].q.push([t,o,0])}}
+// From the weak areas in BEC's 2021 PSLE diagnostic report (our own wording)
+const Y={
+Mathematics:[['1 cm³ holds 1 ml, so 250 cm³ = 250 ml. 1000 ml = 1 litre.','Probability is from 0 to 1. Chance it does NOT happen = 1 − chance it happens.'],
+'300 cm³ is the same as|300 ml|3000 ml|30 ml;The chance of rain is 2/5. The chance of no rain is|3/5|2/5|5/2'],
+English:[['Dictionary: compare the first letters, then the second, then the third.','Reported speech moves back in time: "I will come," he said → He said he would come.','Friendly letter to a parent: "Dear Mother" ... "Your son" or "Your daughter".'],
+'Which word comes first in a dictionary?|plan|plate|play;"We will win," they said. They said that they|would win|will have won|wins;A friendly letter to your father begins|Dear Father|Dear Thabo|Dear Sir'],
+Setswana:[['Lokwalo lwa botsala go motsadi: dirisa puo ya tlotlo. O se ka wa mmitsa ka leina.','Mo tlhamong, o se ka wa bolela fela. Tlhalosa gore ke eng.'],''],
+Science:[['Science questions often give a new situation. Ask: which fact have I learnt that explains this?'],''],
+'Social Studies':[['On a map, check the key, the scale and the north arrow before you answer.'],
+'On a map, symbols are explained in the|key|title page|margin number;The scale of a map helps you find|distance|the weather|the population'],
+Agriculture:[['Seeds need moisture and air to germinate. Sunlight is needed later, for photosynthesis.','Staking supports a plant and keeps its fruit off the ground.','Disbudding stops horns growing on a young animal. Explain WHO benefits: the farmer, the animal or the crop.'],
+'Staking tomatoes helps the plant by|supporting it|watering it|feeding it;Disbudding is done to stop|horns growing|ticks biting|animals breeding'],
+'Religious and Moral Education':[['Good Friday marks the death of Jesus. Pentecost is linked with the Holy Spirit. Christmas marks his birth.','Some Christians use a fish as a symbol, as well as the cross.','For scenario questions, ask what skill or value the person is missing.'],
+'Which day marks the death of Jesus?|Good Friday|Christmas|Pentecost;Besides the cross, a Christian symbol is the|fish|crescent|wheel;Lesedi never lets her friend speak. She needs to practise|listening|running|saving']};
+for(const s in Y){S[s].n.push(...Y[s][0]);for(const r of Y[s][1].split(';').filter(Boolean)){const[t,...o]=r.split('|');S[s].q.push([t,o,0])}}
+const mix=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+for(const s in S)S[s].q=S[s].q.map(([t,o,c])=>{const m=mix([...o]);return[t,m,m.indexOf(o[c])]});
+function mock(){S['Mock exam']={n:['Twenty mixed questions. Take your time and read carefully.'],q:mix(Object.keys(S).filter(k=>k!='Mock exam').flatMap(k=>S[k].q)).slice(0,20)};quiz('Mock exam',0,0)}
+function writing(){show(`<h2>Writing practice</h2><div class="card">Composition: "A day I helped someone".<br>Letter: ask your head teacher for more library books (formal).</div>
+<textarea id="w" rows="12" style="width:100%;font:inherit" oninput="put('draft',this.value);count()">${esc(get('draft',''))}</textarea><p id="c"></p>
+<div class="card">Check your work:${['I explained each idea with an example','I have an introduction and a conclusion','Capital letters and full stops are correct','My letter has addresses, date, greeting and ending','I read it again for spelling'].map(t=>`<label style="display:block"><input type="checkbox" style="width:auto"> ${t}</label>`).join('')}</div>`);count()}
+function count(){$('c').textContent=$('w').value.split(/\s+/).filter(Boolean).length+' words'}
+const DAY=['Proverbs 3:5-6','Philippians 4:13','Joshua 1:9','Psalm 23:1','James 1:5','1 Timothy 4:12','Colossians 3:23','Ephesians 4:32','Psalm 119:105','Isaiah 41:10'];
+async function read(ref){
+ const k='b:'+ref;let v=get(k);if(v)return v;
+ const r=await fetch('https://bible-api.com/'+encodeURIComponent(ref)+'?translation=web&single_chapter_book_matching=indifferent');
+ if(!r.ok)throw 0;v=(await r.json()).verses.map(x=>({n:x.verse,t:x.text.trim()}));put(k,v);return v;
+}
+const verses=v=>v.map(x=>`<p><sup>${x.n}</sup> ${esc(x.t)}</p>`).join('');
+async function home(){
+ const ref=DAY[Math.floor(Date.now()/864e5)%DAY.length];
+ show(`<div class="card"><h3>Verse of the day</h3><div id="v">Loading…</div><b>${ref}</b></div><button class="wide" onclick="study()">Study a subject</button><button class="wide" onclick="mock()">Mock exam</button><button class="wide" onclick="writing()">Writing practice</button><p>More practice: <a href="https://www.bwpastpapers.co.bw/" target="_blank" rel="noopener" style="color:var(--a)">BW Past Papers</a> (independent community site, not BEC)</p>`);
+ try{const v=await read(ref);$('v').innerHTML=verses(v)}catch{$('v').textContent='Connect to the internet to load today’s verse.'}
+}
+function study(){show('<h2>Choose a subject</h2>'+Object.keys(S).map(s=>`<button class="wide" onclick="subject('${s}')">${s}</button>`).join(''))}
+function subject(s){show(`<h2>${s}</h2>${S[s].n.map(n=>`<div class="card">${n}</div>`).join('')}<button class="wide" onclick="quiz('${s}',0,0)">Take the quiz</button>`)}
+function quiz(s,i,score){
+ const q=S[s].q[i];
+ if(!q){put('stars',get('stars',0)+score);return show(`<h2>You scored ${score} out of ${i}</h2><button class="wide" onclick="subject('${s}')">Revise and try again</button>`)}
+ show(`<h3>${q[0]}</h3>${q[1].map((o,j)=>`<button class="wide o" onclick="answer('${s}',${i},${score},${j})">${o}</button>`).join('')}<div id="f"></div>`);
+}
+function answer(s,i,score,j){
+ const q=S[s].q[i],ok=j==q[2];document.querySelectorAll('.o').forEach(b=>b.disabled=true);
+ $('f').innerHTML=`<div class="card">${ok?'Correct! 🎉':'Not yet. The answer is: '+q[1][q[2]]}</div><button class="wide" onclick="quiz('${s}',${i},${score+ok})">Next</button>`;
+}
+const B='Genesis 50,Exodus 40,Leviticus 27,Numbers 36,Deuteronomy 34,Joshua 24,Judges 21,Ruth 4,1 Samuel 31,2 Samuel 24,1 Kings 22,2 Kings 25,1 Chronicles 29,2 Chronicles 36,Ezra 10,Nehemiah 13,Esther 10,Job 42,Psalms 150,Proverbs 31,Ecclesiastes 12,Song of Solomon 8,Isaiah 66,Jeremiah 52,Lamentations 5,Ezekiel 48,Daniel 12,Hosea 14,Joel 3,Amos 9,Obadiah 1,Jonah 4,Micah 7,Nahum 3,Habakkuk 3,Zephaniah 3,Haggai 2,Zechariah 14,Malachi 4,Matthew 28,Mark 16,Luke 24,John 21,Acts 28,Romans 16,1 Corinthians 16,2 Corinthians 13,Galatians 6,Ephesians 6,Philippians 4,Colossians 4,1 Thessalonians 5,2 Thessalonians 3,1 Timothy 6,2 Timothy 4,Titus 3,Philemon 1,Hebrews 13,James 5,1 Peter 5,2 Peter 3,1 John 5,2 John 1,3 John 1,Jude 1,Revelation 22'.split(',').map(x=>{const i=x.lastIndexOf(' ');return[x.slice(0,i),+x.slice(i+1)]});
+function bible(){
+ show(`<h2>Holy Bible</h2><select id="bk" onchange="chapters()">${B.map((b,i)=>`<option value="${i}" ${b[0]=='John'?'selected':''}>${b[0]}</option>`).join('')}</select><select id="ch" onchange="chapter()"></select><div id="text"></div>`);chapters();
+}
+function chapters(){$('ch').innerHTML=Array.from({length:B[$('bk').value][1]},(_,i)=>`<option value="${i+1}">Chapter ${i+1}</option>`).join('');chapter()}
+async function chapter(){
+ const ref=B[$('bk').value][0]+' '+$('ch').value,t=$('text');t.textContent='Loading…';
+ try{const v=await read(ref);if(ref==B[$('bk').value][0]+' '+$('ch').value)t.innerHTML=verses(v)}catch{t.textContent='Could not load. Check your internet and choose the chapter again.'}
+}
+function tutor(){show(`<h2>Ask your tutor</h2>${TUTOR_URL?'<input id="m" placeholder="What would you like to know?"><button class="wide" onclick="ask()">Ask</button><div id="r" class="card"></div>':'<div class="card">The AI tutor is not connected yet.</div>'}`)}
+async function ask(){
+ const r=$('r');r.textContent='Thinking…';
+ try{const x=await fetch(TUTOR_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:$('m').value})});r.textContent=(await x.json()).reply||'No answer. Try again.'}catch{r.textContent='Could not reach the tutor. Try again.'}
+}
+home();
+</script></body></html>
