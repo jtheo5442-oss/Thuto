@@ -1,25 +1,16 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Thuto: PSLE study buddy</title><style>
-:root{--bg:#fff8e6;--card:#fff;--ink:#1d1b3a;--a:#5b3df5;--sun:#ffc533;color-scheme:light dark}
-@media(prefers-color-scheme:dark){:root{--bg:#15132b;--card:#232047;--ink:#f6f3ff;--a:#9d8bff}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
-header{padding:18px;background:var(--sun);color:#1d1b3a;font-weight:800;font-size:1.6rem}
-main{max-width:700px;margin:auto;padding:16px 16px 90px}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding:8px;gap:6px}
-nav button{flex:1;margin:0;text-align:center}
-button,input,select{font:inherit;color:inherit;background:var(--card);border:2px solid var(--a);border-radius:12px;padding:10px;margin:4px 0;max-width:100%}
-button{cursor:pointer;font-weight:700;text-align:left}.wide,input,select{width:100%}
-.card{background:var(--card);border-radius:14px;padding:14px;margin:10px 0}
-</style></head><body><header>Thuto <span id="stars"></span></header><main id="app"></main>
-<nav><button onclick="home()">Home</button><button onclick="study()">Study</button><button onclick="bible()">Bible</button><button onclick="tutor()">Tutor</button></nav>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Thuto: PSLE study buddy</title><style>
+:root{--bg:#faf9f5;--card:#fff;--ink:#22211d;--line:#e4e1d8;--a:#2f6f62;--fs:17px}
+.dark{--bg:#1f1e1b;--card:#2a2925;--ink:#f1efe8;--line:#3d3b35;--a:#7fc3b3}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs)/1.55 system-ui,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);font-family:Georgia,serif}
+aside{display:none;position:fixed;inset:60px auto 0 0;width:270px;overflow:auto;padding:12px;background:var(--card);border-right:1px solid var(--line);z-index:2}aside.open{display:block}
+main{max-width:720px;margin:auto;padding:16px 16px 60px}h1,h2,h3{font-family:Georgia,serif;font-weight:600}a{color:var(--a)}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px;margin:4px 0;max-width:100%}
+button{cursor:pointer;text-align:left}.w,textarea,select,input:not([type=checkbox]){width:100%}.p{background:var(--a);color:var(--bg);text-align:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:10px 0;white-space:pre-wrap}.me{margin-left:15%;background:var(--line)}
+</style></head><body>
+<header><button onclick="menu()" aria-label="Menu">☰</button><b>Thuto</b><small id="who" style="margin-left:auto"></small></header><aside id="side"></aside><main id="app"></main>
 <script>
-const TUTOR_URL=''; // your Cloudflare Worker: receives {message}, returns {reply}
-const $=i=>document.getElementById(i);
-const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
-const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-const show=h=>{$('app').innerHTML=h;$('stars').textContent='⭐ '+get('stars',0);scrollTo(0,0)};
-// Each question: text, options, index of the correct option
 const S={
 Mathematics:{n:['Area is the space inside a shape: length × width. Perimeter is the distance around it: add all the sides.','To divide by a fraction, turn it upside down and multiply: 6 ÷ 2/3 = 6 × 3/2 = 9.'],
 q:[['A garden is 5 m by 3 m. What is its area?',['16 m²','15 m²','8 m²'],1],['How many half-metre pieces come from 4 m of string?',['2','6','8'],2],['3 × (4 + 2) is the same as',['(3×4)+(3×2)','(3+4)×(3+2)','3×4+2'],0]]},
@@ -67,13 +58,71 @@ Agriculture:[['Seeds need moisture and air to germinate. Sunlight is needed late
 'Religious and Moral Education':[['Good Friday marks the death of Jesus. Pentecost is linked with the Holy Spirit. Christmas marks his birth.','Some Christians use a fish as a symbol, as well as the cross.','For scenario questions, ask what skill or value the person is missing.'],
 'Which day marks the death of Jesus?|Good Friday|Christmas|Pentecost;Besides the cross, a Christian symbol is the|fish|crescent|wheel;Lesedi never lets her friend speak. She needs to practise|listening|running|saving']};
 for(const s in Y){S[s].n.push(...Y[s][0]);for(const r of Y[s][1].split(';').filter(Boolean)){const[t,...o]=r.split('|');S[s].q.push([t,o,0])}}
+
+// topic | objectives | lesson | question~right~wrong~wrong (topics end with "^")
+const T={
+Mathematics:`Fractions|Add fractions; divide by a fraction|Make the bottom numbers the same before adding. To divide, flip the second fraction and multiply.|1/3 + 1/6~1/2~2/9~1/9;4 ÷ 1/2~8~2~4;Half of 3/4~3/8~3/2~1/4^Area and perimeter|Tell area from perimeter; calculate both|Area = length × width, in square units. Perimeter = the distance all round.|Area of 6 cm by 4 cm~24 cm²~20 cm²~10 cm²;Perimeter of 6 cm by 4 cm~20 cm~24 cm~10 cm;Side of a square with perimeter 36 m~9 m~6 m~18 m`,
+English:`Tenses and reported speech|Use past tense; report what someone said|Reported speech usually moves back one tense: "I am happy" becomes: she said she was happy.|Past tense of "take"~took~taked~taken;He said, "I can swim." He said he~could swim~can swum~will swam;Yesterday they ___ football~played~play~are playing^Letter writing|Lay out formal and friendly letters|Formal: two addresses, date, greeting, message, ending. Friendly: your address, date, greeting, message, ending.|A formal letter has how many addresses?~Two~One~None;"Dear Sir" ends with~Yours faithfully~Your friend~Love;A letter to your mother is~friendly~formal~a report`,
+Setswana:`Bongwe le bontsi|Fetola mafoko go nna bontsi|Motho → batho. Setlhare → ditlhare. Lee → mae.|Bontsi jwa "lee"~mae~malee~dilee;Bontsi jwa "mosimane"~basimane~mesimane~disimane;Bongwe jwa "dikgomo"~kgomo~lekgomo~mokgomo`,
+Science:`Matter|Name the states of matter; describe changes|Solids, liquids and gases. Heating melts and evaporates; cooling condenses and freezes.|Ice to water is~melting~freezing~condensation;Gas to liquid is~condensation~evaporation~melting;Which has no fixed shape or volume?~Gas~Solid~Liquid^Electricity|Describe a circuit; name conductors and insulators|A circuit must be complete for current to flow. Metals conduct; rubber and plastic insulate.|A bulb lights when the circuit is~complete~broken~wet;An insulator is~plastic~copper~iron;A battery supplies~energy~water~air`,
+'Social Studies':`Government|Name the three arms and what they do|Legislature makes laws, Executive carries them out, Judiciary interprets them.|Who interprets laws?~Judiciary~Executive~Voters;Who makes laws?~Legislature~Judiciary~Police;Voting lets citizens~choose leaders~print money~change the weather^Map reading|Use a key, scale and compass|North is usually at the top. The key explains symbols. The scale turns map distance into real distance.|Opposite of north~South~East~West;The sun rises in the~East~West~North;Symbols are explained in the~key~title~border`,
+Agriculture:`Soil and crops|Compare soils; explain crop rotation|Sand drains fast, clay holds water, loam is balanced. Rotation keeps soil healthy.|Best soil for most crops~Loam~Sand~Stones;Rotation helps control~pests~rainfall~sunshine;Which is a legume?~Beans~Maize~Onion`,
+'Religious and Moral Education':`Places of worship|Match religions to places of worship|Christians: church. Muslims: mosque. Hindus: mandir. Sikhs: gurdwara.|Muslims pray in a~mosque~church~mandir;Sikhs pray in a~gurdwara~mosque~shrine of Baal;Christians worship in a~church~gurdwara~mandir^Values|Choose the right action in a situation|Botho means showing respect, honesty and care for others.|You break a friend's ruler. You should~tell the truth and say sorry~hide it~blame someone;Helping an elder carry water shows~respect~greed~pride;Being fair means~treating people equally~taking more~cheating`};
+const U={};for(const s in T)U[s]=T[s].split('^').map(t=>{const[n,ob,l,q]=t.split('|');return{n,ob:ob.split(';'),l,q:q.split(';').map(x=>x.split('~'))}});
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const mix=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-for(const s in S)S[s].q=S[s].q.map(([t,o,c])=>{const m=mix([...o]);return[t,m,m.indexOf(o[c])]});
-function mock(){S['Mock exam']={n:['Twenty mixed questions. Take your time and read carefully.'],q:mix(Object.keys(S).filter(k=>k!='Mock exam').flatMap(k=>S[k].q)).slice(0,20)};quiz('Mock exam',0,0)}
-function writing(){show(`<h2>Writing practice</h2><div class="card">Composition: "A day I helped someone".<br>Letter: ask your head teacher for more library books (formal).</div>
-<textarea id="w" rows="12" style="width:100%;font:inherit" oninput="put('draft',this.value);count()">${esc(get('draft',''))}</textarea><p id="c"></p>
-<div class="card">Check your work:${['I explained each idea with an example','I have an introduction and a conclusion','Capital letters and full stops are correct','My letter has addresses, date, greeting and ending','I read it again for spelling'].map(t=>`<label style="display:block"><input type="checkbox" style="width:auto"> ${t}</label>`).join('')}</div>`);count()}
-function count(){$('c').textContent=$('w').value.split(/\s+/).filter(Boolean).length+' words'}
+let who=get('who','Pupil'),cfg=get('cfg',{dark:false,size:17,bible:true,url:''}),chat=[],Q;
+cfg.url=cfg.url||'https://thuto-ai.jtheo5442.workers.dev';
+const mine=(k,d)=>get(who+':'+k,d),save=(k,v)=>put(who+':'+k,v);
+function style(){document.documentElement.classList.toggle('dark',cfg.dark);document.documentElement.style.setProperty('--fs',cfg.size+'px')}
+function show(h){$('app').innerHTML=h;$('side').classList.remove('open');$('who').textContent=who+' ⭐ '+mine('stars',0);scrollTo(0,0)}
+const btn=(f,t,c='')=>`<button class="w ${c}" onclick="${f}">${t}</button>`;
+function menu(){$('side').innerHTML='<h2>Thuto</h2>'+[['home','New chat'],['subjects','Subjects'],['exam','Mock exam'],['writing','Writing practice'],['notes','My notes'],['papers','Past papers'],...(cfg.bible?[['bible','Bible']]:[]),['profiles','Profiles'],['settings','Settings']].map(([f,t])=>btn(f+'()',t)).join('');$('side').classList.toggle('open')}
+async function home(){
+ show(`<h1>Dumela, ${esc(who)}. What shall we learn?</h1><div id="log"></div><textarea id="m" rows="3" placeholder="Ask Thuto anything about your studies"></textarea>${btn('send()','Send','p')}<div id="daily"></div>`);draw();
+ if(!cfg.bible||chat.length)return;const ref=DAY[Math.floor(Date.now()/864e5)%DAY.length];
+ try{const v=await read(ref);if($('daily'))$('daily').innerHTML=`<div class="card"><small>Verse of the day: ${ref}</small>${verses(v)}</div>`}catch{}
+}
+function draw(){$('log').innerHTML=chat.map(c=>`<div class="card ${c.role=='user'?'me':''}">${esc(c.content)}</div>`).join('')}
+async function ai(messages){
+ cfg.url=cfg.url||'https://thuto-ai.jtheo5442.workers.dev';if(!cfg.url)throw new Error('The AI tutor is not connected yet. A grown-up can add its link in Settings.');
+ const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages})});
+ if(!r.ok)throw new Error('The tutor did not answer. Check the link in Settings.');return (await r.json()).reply;
+}
+async function send(text){
+ const t=text||$('m').value.trim();if(!t)return;if(!$('log'))await home();$('m').value='';chat.push({role:'user',content:t});draw();
+ try{let r=await ai(chat.slice(-10));const c=r.match(/\[\[topic:([^:\]]+):(\d+)\]\]/);r=r.replace(/\[\[.*?\]\]/g,'').trim();chat.push({role:'assistant',content:r||'Opening it now.'});if(c&&U[c[1]]?.[c[2]]){topic(c[1],+c[2]);$('app').insertAdjacentHTML('afterbegin',`<div class="card">${esc(r)}</div>`);return}}catch(e){chat.push({role:'assistant',content:e.message})}if($('log'))draw();
+}
+function subjects(){show('<h2>Subjects</h2>'+Object.keys(U).map(s=>btn(`subject('${s}')`,s)).join(''))}
+function subject(s){const d=mine('done',{});show(`<h2>${s}</h2>${U[s].map((t,i)=>btn(`topic('${s}',${i})`,t.n+(d[s+i]!=null?` <small>best ${d[s+i]}/3</small>`:''))).join('')}${btn(`revise('${s}')`,'Mixed revision: all '+s)}${btn(`myNotes('${s}')`,'My '+s+' notes')}`)}
+function topic(s,i){const t=U[s][i];show(`<small>${s}</small><h2>${t.n}</h2><h3>Objectives</h3><ul>${t.ob.map(x=>`<li>${x}</li>`).join('')}</ul><div class="card">${t.l}</div>${btn(`exercise('${s}',${i})`,'Do the exercise','p')}${btn(`send('Teach me ${t.n.replace(/'/g,'')} with an example, then ask me one question')`,'Learn more with the tutor')}${btn(`more('${s}',${i})`,'New AI questions')}<p id="e"></p>`)}
+const pack=l=>l.map(([q,...o])=>({q,o:mix([...o]),a:o[0]}));
+function start(title,list,key){Q={title,list,key,i:0,score:0};next()}
+function exercise(s,i){start(U[s][i].n,pack(U[s][i].q),s+i)}
+function revise(s){start(s+' revision',mix(S[s].q.map(([q,o,c])=>({q,o:mix([...o]),a:o[c]}))).slice(0,10))}
+function exam(){start('Mock exam',mix(Object.values(S).flatMap(s=>s.q).map(([q,o,c])=>({q,o:mix([...o]),a:o[c]}))).slice(0,20))}
+async function more(s,i){const t=U[s][i];$('e').textContent='Writing questions…';
+ try{const r=await ai([{role:'user',content:`Write 3 multiple choice questions for Standard 7 on ${t.n} (${s}). One per line, exactly: question|correct answer|wrong|wrong. No other text.`}]);
+ const l=r.split('\n').map(x=>x.split('|').map(y=>y.trim())).filter(x=>x.length==4&&x.every(Boolean));if(!l.length)throw new Error('Please try again.');start(t.n+' (AI questions, check with your teacher)',pack(l))}catch(e){if($('e'))$('e').textContent=e.message}
+}
+function next(){const x=Q.list[Q.i];
+ if(!x){save('stars',mine('stars',0)+Q.score);if(Q.key){const d=mine('done',{});d[Q.key]=Math.max(d[Q.key]||0,Q.score);save('done',d)}return show(`<h2>${Q.score} out of ${Q.i}</h2>${btn('subjects()','Back to subjects','p')}`)}
+ show(`<small>${Q.title}: ${Q.i+1} of ${Q.list.length}</small><h3>${esc(x.q)}</h3>${x.o.map((o,j)=>`<button class="w o" onclick="pick(${j})">${esc(o)}</button>`).join('')}<div id="f"></div>`)}
+function pick(j){const x=Q.list[Q.i],ok=x.o[j]===x.a;document.querySelectorAll('.o').forEach(b=>b.disabled=true);if(ok)Q.score++;Q.i++;
+ $('f').innerHTML=`<div class="card">${ok?'Correct!':'Not yet. Answer: '+esc(x.a)}</div>${btn('next()','Next','p')}${ok?'':btn('why()','Ask the tutor why')}`}
+function why(){const x=Q.list[Q.i-1];send(`Explain simply why the answer to "${x.q}" is "${x.a}".`)}
+function notes(){show('<h2>My notes</h2>'+Object.keys(U).map(s=>btn(`myNotes('${s}')`,s)).join(''))}
+function myNotes(s){show(`<h2>${s} notes</h2><textarea rows="14" oninput="save('note:${s}',this.value)">${esc(mine('note:'+s,''))}</textarea><small>Saves as you type, on this phone.</small><h3>Key facts</h3>${S[s].n.map(n=>`<div class="card">${n}</div>`).join('')}`)}
+function writing(){show(`<h2>Writing practice</h2><div class="card">Composition: A day I helped someone.
+Letter: ask your head teacher for more library books.</div><textarea id="d" rows="12" oninput="save('draft',this.value)">${esc(mine('draft',''))}</textarea>${btn("send('Give me short feedback on my writing. Do not rewrite it for me: '+$('d').value.slice(0,900))",'Get tutor feedback','p')}`)}
+function papers(){show(`<h2>Past papers</h2><div class="card">BW Past Papers is an independent community site, not BEC. Some subjects have no papers there yet.</div><a href="https://www.bwpastpapers.co.bw/" target="_blank" rel="noopener">Open BW Past Papers</a>`)}
+function profiles(){show(`<h2>Profiles</h2>${get('all',['Pupil']).map((n,i)=>btn(`use(${i})`,esc(n))).join('')}<input id="n" maxlength="20" placeholder="New first name or nickname">${btn('add()','Add profile','p')}<small>Profiles stay on this phone. They have no password.</small>`)}
+function add(){const n=$('n').value.trim(),a=get('all',['Pupil']);if(!n)return;if(!a.includes(n))a.push(n);put('all',a);use(a.indexOf(n))}
+function use(i){who=get('all',['Pupil'])[i];put('who',who);chat=[];home()}
+function settings(){show(`<h2>Settings</h2><label><input type="checkbox" style="width:auto" ${cfg.dark?'checked':''} onchange="set('dark',this.checked)"> Dark mode</label><br><label><input type="checkbox" style="width:auto" ${cfg.bible?'checked':''} onchange="set('bible',this.checked)"> Show the Bible and daily verse</label><p>Text size</p><select onchange="set('size',+this.value)">${[15,17,20].map(n=>`<option value="${n}" ${n==cfg.size?'selected':''}>${n}</option>`).join('')}</select><p>Tutor link (for grown-ups)</p><input value="${esc(cfg.url)}" placeholder="https://….workers.dev" onchange="set('url',this.value.trim())">`)}
+function set(k,v){cfg[k]=v;put('cfg',cfg);style()}
 const DAY=['Proverbs 3:5-6','Philippians 4:13','Joshua 1:9','Psalm 23:1','James 1:5','1 Timothy 4:12','Colossians 3:23','Ephesians 4:32','Psalm 119:105','Isaiah 41:10'];
 async function read(ref){
  const k='b:'+ref;let v=get(k);if(v)return v;
@@ -81,35 +130,10 @@ async function read(ref){
  if(!r.ok)throw 0;v=(await r.json()).verses.map(x=>({n:x.verse,t:x.text.trim()}));put(k,v);return v;
 }
 const verses=v=>v.map(x=>`<p><sup>${x.n}</sup> ${esc(x.t)}</p>`).join('');
-async function home(){
- const ref=DAY[Math.floor(Date.now()/864e5)%DAY.length];
- show(`<div class="card"><h3>Verse of the day</h3><div id="v">Loading…</div><b>${ref}</b></div><button class="wide" onclick="study()">Study a subject</button><button class="wide" onclick="mock()">Mock exam</button><button class="wide" onclick="writing()">Writing practice</button><p>More practice: <a href="https://www.bwpastpapers.co.bw/" target="_blank" rel="noopener" style="color:var(--a)">BW Past Papers</a> (independent community site, not BEC)</p>`);
- try{const v=await read(ref);$('v').innerHTML=verses(v)}catch{$('v').textContent='Connect to the internet to load today’s verse.'}
-}
-function study(){show('<h2>Choose a subject</h2>'+Object.keys(S).map(s=>`<button class="wide" onclick="subject('${s}')">${s}</button>`).join(''))}
-function subject(s){show(`<h2>${s}</h2>${S[s].n.map(n=>`<div class="card">${n}</div>`).join('')}<button class="wide" onclick="quiz('${s}',0,0)">Take the quiz</button>`)}
-function quiz(s,i,score){
- const q=S[s].q[i];
- if(!q){put('stars',get('stars',0)+score);return show(`<h2>You scored ${score} out of ${i}</h2><button class="wide" onclick="subject('${s}')">Revise and try again</button>`)}
- show(`<h3>${q[0]}</h3>${q[1].map((o,j)=>`<button class="wide o" onclick="answer('${s}',${i},${score},${j})">${o}</button>`).join('')}<div id="f"></div>`);
-}
-function answer(s,i,score,j){
- const q=S[s].q[i],ok=j==q[2];document.querySelectorAll('.o').forEach(b=>b.disabled=true);
- $('f').innerHTML=`<div class="card">${ok?'Correct! 🎉':'Not yet. The answer is: '+q[1][q[2]]}</div><button class="wide" onclick="quiz('${s}',${i},${score+ok})">Next</button>`;
-}
 const B='Genesis 50,Exodus 40,Leviticus 27,Numbers 36,Deuteronomy 34,Joshua 24,Judges 21,Ruth 4,1 Samuel 31,2 Samuel 24,1 Kings 22,2 Kings 25,1 Chronicles 29,2 Chronicles 36,Ezra 10,Nehemiah 13,Esther 10,Job 42,Psalms 150,Proverbs 31,Ecclesiastes 12,Song of Solomon 8,Isaiah 66,Jeremiah 52,Lamentations 5,Ezekiel 48,Daniel 12,Hosea 14,Joel 3,Amos 9,Obadiah 1,Jonah 4,Micah 7,Nahum 3,Habakkuk 3,Zephaniah 3,Haggai 2,Zechariah 14,Malachi 4,Matthew 28,Mark 16,Luke 24,John 21,Acts 28,Romans 16,1 Corinthians 16,2 Corinthians 13,Galatians 6,Ephesians 6,Philippians 4,Colossians 4,1 Thessalonians 5,2 Thessalonians 3,1 Timothy 6,2 Timothy 4,Titus 3,Philemon 1,Hebrews 13,James 5,1 Peter 5,2 Peter 3,1 John 5,2 John 1,3 John 1,Jude 1,Revelation 22'.split(',').map(x=>{const i=x.lastIndexOf(' ');return[x.slice(0,i),+x.slice(i+1)]});
-function bible(){
- show(`<h2>Holy Bible</h2><select id="bk" onchange="chapters()">${B.map((b,i)=>`<option value="${i}" ${b[0]=='John'?'selected':''}>${b[0]}</option>`).join('')}</select><select id="ch" onchange="chapter()"></select><div id="text"></div>`);chapters();
-}
+function bible(){show(`<h2>Holy Bible</h2><select id="bk" onchange="chapters()">${B.map((b,i)=>`<option value="${i}" ${b[0]=='John'?'selected':''}>${b[0]}</option>`).join('')}</select><select id="ch" onchange="chapter()"></select><div id="text"></div>`);chapters()}
 function chapters(){$('ch').innerHTML=Array.from({length:B[$('bk').value][1]},(_,i)=>`<option value="${i+1}">Chapter ${i+1}</option>`).join('');chapter()}
-async function chapter(){
- const ref=B[$('bk').value][0]+' '+$('ch').value,t=$('text');t.textContent='Loading…';
- try{const v=await read(ref);if(ref==B[$('bk').value][0]+' '+$('ch').value)t.innerHTML=verses(v)}catch{t.textContent='Could not load. Check your internet and choose the chapter again.'}
-}
-function tutor(){show(`<h2>Ask your tutor</h2>${TUTOR_URL?'<input id="m" placeholder="What would you like to know?"><button class="wide" onclick="ask()">Ask</button><div id="r" class="card"></div>':'<div class="card">The AI tutor is not connected yet.</div>'}`)}
-async function ask(){
- const r=$('r');r.textContent='Thinking…';
- try{const x=await fetch(TUTOR_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:$('m').value})});r.textContent=(await x.json()).reply||'No answer. Try again.'}catch{r.textContent='Could not reach the tutor. Try again.'}
-}
-home();
-</script></body></html>
+async function chapter(){const ref=B[$('bk').value][0]+' '+$('ch').value,t=$('text');t.textContent='Loading…';try{const v=await read(ref);if(ref==B[$('bk').value][0]+' '+$('ch').value)t.innerHTML=verses(v)}catch{t.textContent='Could not load. Check your internet.'}}
+style();home();
+</script>
+</body></html>
